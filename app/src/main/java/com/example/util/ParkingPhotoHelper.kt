@@ -20,8 +20,8 @@ data class SavedParkingPhoto(
 object ParkingPhotoHelper {
 
     private const val DIR_NAME = "parking_photos"
-    private const val MAX_THUMB_DIMENSION = 480
-    private const val MAX_BASE64_LENGTH = 300_000
+    private const val MAX_THUMB_DIMENSION = 800
+    private const val MAX_BASE64_LENGTH = 320_000
 
     fun createCaptureUri(context: Context, vehicleId: String): Pair<File, Uri> {
         val dir = File(context.filesDir, DIR_NAME).apply { mkdirs() }
@@ -58,6 +58,20 @@ object ParkingPhotoHelper {
             SavedParkingPhoto(localPath = dest.absolutePath, thumbnailBase64 = thumb)
         } catch (_: Exception) {
             null
+        }
+    }
+
+    suspend fun deleteLocalPhotoSafely(localPath: String?): Boolean = withContext(Dispatchers.IO) {
+        if (localPath.isNullOrBlank()) return@withContext false
+        try {
+            val file = File(localPath)
+            if (file.exists()) {
+                file.delete()
+            } else {
+                false
+            }
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -106,11 +120,18 @@ object ParkingPhotoHelper {
             } else {
                 raw
             }
-            val stream = ByteArrayOutputStream()
-            resized.compress(Bitmap.CompressFormat.JPEG, 68, stream)
+            var encoded: String? = null
+            for (quality in intArrayOf(78, 68, 56, 44)) {
+                val stream = ByteArrayOutputStream()
+                resized.compress(Bitmap.CompressFormat.JPEG, quality, stream)
+                val candidate = Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
+                if (candidate.length <= MAX_BASE64_LENGTH) {
+                    encoded = candidate
+                    break
+                }
+            }
             resized.recycle()
-            val encoded = Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
-            if (encoded.length <= MAX_BASE64_LENGTH) encoded else null
+            encoded
         } catch (_: Exception) {
             null
         }
