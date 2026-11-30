@@ -300,125 +300,131 @@ private fun VehicleListCard(
         onClick = onClick,
         modifier = Modifier.testTag("vehicle_card_${vehicle.id}")
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(16.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = vehicle.plateNumber,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = MonoFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    IosStatusBadge(
-                        label = status.labelKo,
-                        color = statusColor(status)
-                    )
-                }
-
-                Spacer(Modifier.height(6.dp))
-
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = vehicle.modelName,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    text = vehicle.plateNumber,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = MonoFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface
                 )
+                IosStatusBadge(
+                    label = status.labelKo,
+                    color = statusColor(status)
+                )
+            }
 
-                Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.LocationOn,
-                            contentDescription = "주차 위치",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(Modifier.width(3.dp))
-                        Text(
-                            text = vehicle.parkingLocation.ifBlank { "주차 미지정" },
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                            color = ios.secondaryLabel,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+            Text(
+                text = vehicle.modelName,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
 
-                    Text(
-                        text = "${nf.format(vehicle.mileageKm)} km",
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = MonoFontFamily),
-                        color = ios.secondaryLabel
+            Spacer(Modifier.height(8.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.LocationOn,
+                        contentDescription = "주차 위치",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(15.dp)
                     )
-                }
-
-                val statusAudit = remember(vehicle.statusUpdatedBy, vehicle.statusUpdatedAt, vehicle.updatedAt) {
-                    vehicle.formattedStatusAudit()
-                }
-                if (!statusAudit.isNullOrBlank()) {
-                    Spacer(Modifier.height(5.dp))
+                    Spacer(Modifier.width(3.dp))
                     Text(
-                        text = statusAudit,
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
+                        text = vehicle.parkingLocation.ifBlank { "주차 미지정" },
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                         color = ios.secondaryLabel,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                if (oilAlert) {
-                    Spacer(Modifier.height(6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.OilBarrel,
-                            contentDescription = "오일 점검",
-                            tint = if (remOil <= 0L) ios.red else ios.orange,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = if (remOil <= 0L) "오일 ${nf.format(-remOil)} km 초과" else "오일 ${nf.format(remOil)} km 남음",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = if (remOil <= 0L) ios.red else ios.orange
-                        )
-                    }
+                Text(
+                    text = "${nf.format(vehicle.mileageKm)} km",
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = MonoFontFamily),
+                    color = ios.secondaryLabel
+                )
+            }
+
+            val statusAudit = remember(vehicle.statusUpdatedBy, vehicle.statusUpdatedAt, vehicle.updatedAt) {
+                vehicle.formattedStatusAudit()
+            }
+            if (!statusAudit.isNullOrBlank()) {
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    text = statusAudit,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
+                    color = ios.secondaryLabel,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            if (oilAlert) {
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.OilBarrel,
+                        contentDescription = "오일 점검",
+                        tint = if (remOil <= 0L) ios.red else ios.orange,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = if (remOil <= 0L) "오일 ${nf.format(-remOil)} km 초과" else "오일 ${nf.format(remOil)} km 남음",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (remOil <= 0L) ios.red else ios.orange
+                    )
                 }
             }
 
             if (vehicleBitmap != null || parkingBitmap != null) {
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.height(12.dp))
+                val hasBoth = vehicleBitmap != null && parkingBitmap != null
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (vehicleBitmap != null) {
                         VehicleThumbTile(
                             bitmap = vehicleBitmap,
-                            badge = "대표",
+                            badge = "차량 사진",
                             contentDescription = "차량 대표 사진",
-                            modifier = Modifier.testTag("vehicle_profile_thumb_${vehicle.id}")
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(if (hasBoth) 140.dp else 172.dp)
+                                .testTag("vehicle_profile_thumb_${vehicle.id}")
                         )
                     }
                     if (parkingBitmap != null) {
                         VehicleThumbTile(
                             bitmap = parkingBitmap,
-                            badge = "주차",
+                            badge = "주차 사진",
                             contentDescription = "주차 사진",
-                            modifier = Modifier.testTag("vehicle_parking_thumb_${vehicle.id}")
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(if (hasBoth) 140.dp else 172.dp)
+                                .testTag("vehicle_parking_thumb_${vehicle.id}")
                         )
                     }
                 }
@@ -436,8 +442,7 @@ private fun VehicleThumbTile(
 ) {
     Box(
         modifier = modifier
-            .size(58.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
     ) {
         Image(
             bitmap = bitmap.asImageBitmap(),
@@ -445,22 +450,22 @@ private fun VehicleThumbTile(
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
-        Box(
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = Color.Black.copy(alpha = 0.56f),
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .background(Color.Black.copy(alpha = 0.48f))
-                .padding(vertical = 2.dp),
-            contentAlignment = Alignment.Center
+                .align(Alignment.TopStart)
+                .padding(8.dp)
         ) {
             Text(
                 text = badge,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold
                 ),
                 color = Color.White,
-                maxLines = 1
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
             )
         }
     }
