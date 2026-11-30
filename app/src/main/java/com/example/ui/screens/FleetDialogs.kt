@@ -11,6 +11,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +53,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -58,9 +61,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -421,6 +427,7 @@ fun VehicleFormSheet(
                 photoKey = "vehicle_profile_new",
                 photoPath = vehiclePhotoPath,
                 photoBase64 = vehiclePhotoBase64,
+                previewHeightDp = 210,
                 onPhotoChanged = { path, b64 ->
                     vehiclePhotoPath = path
                     vehiclePhotoBase64 = b64
@@ -1112,7 +1119,7 @@ fun VehiclePhotoSheet(
                 photoKey = "vehicle_profile_${vehicle.id}",
                 photoPath = vehicle.vehiclePhotoPath,
                 photoBase64 = vehicle.vehiclePhotoBase64,
-                previewHeightDp = 180,
+                previewHeightDp = 260,
                 onPreviewClick = if (bitmap != null) {
                     { onViewFullScreen(bitmap) }
                 } else null,
@@ -1141,7 +1148,7 @@ private fun PhotoPickerBlock(
     onShowMessage: (String) -> Unit,
     cameraTestTag: String,
     galleryTestTag: String,
-    previewHeightDp: Int = 120,
+    previewHeightDp: Int = 180,
     onPreviewClick: (() -> Unit)? = null,
     showInlineClear: Boolean = true
 ) {
@@ -1383,6 +1390,9 @@ fun ParkingPhotoFullScreenDialog(
     location: String,
     onDismiss: () -> Unit
 ) {
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -1391,12 +1401,42 @@ fun ParkingPhotoFullScreenDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black)
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onDoubleTap = {
+                            if (scale > 1.2f) {
+                                scale = 1f
+                                offset = Offset.Zero
+                            } else {
+                                scale = 2.5f
+                            }
+                        }
+                    )
+                }
+                .pointerInput(Unit) {
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        val newScale = (scale * zoom).coerceIn(1f, 4f)
+                        scale = newScale
+                        offset = if (newScale > 1f) {
+                            offset + pan
+                        } else {
+                            Offset.Zero
+                        }
+                    }
+                }
         ) {
             Image(
                 bitmap = bitmap.asImageBitmap(),
-                contentDescription = "주차 사진 전체 보기",
+                contentDescription = "사진 전체 보기",
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer(
+                        scaleX = scale,
+                        scaleY = scale,
+                        translationX = offset.x,
+                        translationY = offset.y
+                    )
             )
             Row(
                 modifier = Modifier
