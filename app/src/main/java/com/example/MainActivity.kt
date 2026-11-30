@@ -215,6 +215,7 @@ private fun AuthenticatedDoojicarApp(
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val authError by viewModel.authError.collectAsStateWithLifecycle()
     val isSubmitting by viewModel.isSubmitting.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val odometerScanState by viewModel.odometerScanState.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -492,51 +493,80 @@ private fun AuthenticatedDoojicarApp(
                                 arguments = listOf(navArgument("vehicleId") { type = NavType.StringType })
                             ) { entry ->
                                 val vehicleId = entry.arguments?.getString("vehicleId").orEmpty()
-                                val vehicle = vehicles.firstOrNull { it.id == vehicleId }
+                                val liveVehicle = vehicles.firstOrNull { it.id == vehicleId }
+                                var cachedVehicle by remember(vehicleId) { mutableStateOf(liveVehicle) }
+                                var hasPopped by remember(entry.id) { mutableStateOf(false) }
+
+                                LaunchedEffect(liveVehicle) {
+                                    if (liveVehicle != null) {
+                                        cachedVehicle = liveVehicle
+                                    }
+                                }
                                 LaunchedEffect(vehicleId) {
                                     viewModel.observeMaintenanceFor(vehicleId)
                                 }
-                                if (vehicle == null) {
-                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        CircularProgressIndicator()
+
+                                fun navigateBackOnce() {
+                                    if (!hasPopped && navController.currentBackStackEntry?.id == entry.id) {
+                                        hasPopped = true
+                                        navController.popBackStack()
+                                    }
+                                }
+
+                                // Prevent infinite loading when the vehicle has been deleted or is missing
+                                // once the vehicle list has finished loading and no deletion is in-flight.
+                                LaunchedEffect(vehiclesState, liveVehicle, isLoading) {
+                                    val isListSettled = vehiclesState is UiState.Success || vehiclesState is UiState.Error
+                                    if (isListSettled && liveVehicle == null && !isLoading) {
+                                        navigateBackOnce()
+                                    }
+                                }
+
+                                val displayVehicle = liveVehicle ?: if (isLoading) cachedVehicle else null
+                                if (displayVehicle == null) {
+                                    if (vehiclesState is UiState.Loading) {
+                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            CircularProgressIndicator()
+                                        }
                                     }
                                 } else {
-                                    val compName = companies.firstOrNull { it.id == vehicle.companyId }?.name.orEmpty()
+                                    val compName = companies.firstOrNull { it.id == displayVehicle.companyId }?.name.orEmpty()
                                     VehicleDetailScreen(
-                                        vehicle = vehicle,
+                                        vehicle = displayVehicle,
                                         companyName = compName,
                                         maintenanceState = maintenanceState,
                                         historyState = historyState,
                                         oilThresholdKm = oilThresholdKm,
-                                        onBack = { navController.popBackStack() },
+                                        isDeleting = isLoading,
+                                        onBack = { navigateBackOnce() },
                                         onDeleteVehicle = {
-                                            viewModel.deleteVehicle(vehicle.id) {
-                                                navController.popBackStack()
+                                            viewModel.deleteVehicle(displayVehicle) {
+                                                navigateBackOnce()
                                             }
                                         },
                                         onUpdateParking = { loc, path, b64 ->
-                                            viewModel.updateVehicleParking(vehicle, loc, path, b64)
+                                            viewModel.updateVehicleParking(displayVehicle, loc, path, b64)
                                         },
                                         onUpdateVehiclePhoto = { path, b64 ->
-                                            viewModel.updateVehiclePhoto(vehicle, path, b64)
+                                            viewModel.updateVehiclePhoto(displayVehicle, path, b64)
                                         },
                                         onUpdateOilSettings = { lastKm, intervalKm, alertOn ->
-                                            viewModel.updateVehicleOilSettings(vehicle, lastKm, intervalKm, alertOn)
+                                            viewModel.updateVehicleOilSettings(displayVehicle, lastKm, intervalKm, alertOn)
                                         },
                                         onOpenEditParkingLocation = {
-                                            parkingLocationTargetVehicle = vehicle
+                                            parkingLocationTargetVehicle = displayVehicle
                                         },
                                         onOpenAdminEdit = {
-                                            adminEditingVehicle = vehicle
+                                            adminEditingVehicle = displayVehicle
                                         },
                                         onOpenAddMaintenance = {
-                                            maintenanceTargetVehicle = vehicle
+                                            maintenanceTargetVehicle = displayVehicle
                                         },
                                         onDeleteMaintenance = { recordId ->
-                                            viewModel.deleteMaintenanceRecord(vehicle.id, recordId)
+                                            viewModel.deleteMaintenanceRecord(displayVehicle.id, recordId)
                                         },
                                         onOpenEditInsurance = {
-                                            insuranceTargetVehicle = vehicle
+                                            insuranceTargetVehicle = displayVehicle
                                         },
                                         onShowMessage = { msg ->
                                             scope.launch { snackbarHostState.showSnackbar(msg) }
