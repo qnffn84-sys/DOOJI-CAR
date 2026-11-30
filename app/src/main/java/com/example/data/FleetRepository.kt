@@ -1,7 +1,9 @@
 package com.example.data
 
 import android.content.Context
+import android.util.Log
 import com.example.R
+import com.example.util.ParkingPhotoHelper
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -11,12 +13,14 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeout
 
 class FleetRepository(
     private val db: FirebaseFirestore,
@@ -578,14 +582,34 @@ class FleetRepository(
         }
     }
 
-    suspend fun deleteVehicle(userId: String, vehicleId: String): Result<Unit> {
+    suspend fun deleteVehicle(
+        userId: String,
+        vehicleId: String,
+        photoPaths: List<String> = emptyList()
+    ): Result<Unit> {
         val path = "vehicles/$vehicleId"
         return try {
             requireUserId(userId)
             require(vehicleId.isNotBlank())
-            db.collection("vehicles").document(vehicleId)
-                .delete().await()
+
+            // Best-effort cleanup of linked local photo files: failures must never block vehicle deletion.
+            for (photoPath in photoPaths) {
+                if (photoPath.isBlank()) continue
+                try {
+                    ParkingPhotoHelper.deleteLocalPhotoSafely(photoPath)
+                } catch (photoError: Exception) {
+                    Log.w(TAG, "Ignoring local photo deletion failure for $photoPath", photoError)
+                }
+            }
+
+            withTimeout(DELETE_TIMEOUT_MS) {
+                db.collection("vehicles").document(vehicleId)
+                    .delete().await()
+            }
             Result.success(Unit)
+        } catch (e: TimeoutCancellationException) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(IllegalStateException("삭제 요청 시간이 초과되었습니다. 네트워크를 확인해 주세요.", e))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -907,5 +931,10 @@ class FleetRepository(
             handleFirestoreError(e, if (existing == null) OperationType.CREATE else OperationType.UPDATE, path)
             Result.failure(e)
         }
+    }
+
+    companion object {
+        private const val TAG = "FleetRepository"
+        private const val DELETE_TIMEOUT_MS = 15_000L
     }
 }
