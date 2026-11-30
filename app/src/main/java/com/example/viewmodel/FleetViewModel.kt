@@ -83,6 +83,9 @@ class FleetViewModel(
     private val _isSubmitting = MutableStateFlow(false)
     val isSubmitting: StateFlow<Boolean> = _isSubmitting.asStateFlow()
 
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
     private val _odometerScanState = MutableStateFlow<OdometerScanState>(OdometerScanState.Idle)
     val odometerScanState: StateFlow<OdometerScanState> = _odometerScanState.asStateFlow()
 
@@ -719,14 +722,40 @@ class FleetViewModel(
         }
     }
 
-    fun deleteVehicle(vehicleId: String, onDeleted: () -> Unit = {}) {
+    fun deleteVehicle(vehicle: Vehicle, onDeleted: () -> Unit = {}) {
+        if (_isLoading.value) return
         viewModelScope.launch {
-            repository.deleteVehicle(currentUserId, vehicleId)
-                .onSuccess {
-                    _events.tryEmit(FleetEvent.Toast("차량 삭제됨"))
+            _isLoading.value = true
+            try {
+                val photoPaths = listOfNotNull(
+                    vehicle.vehiclePhotoPath?.takeIf { it.isNotBlank() },
+                    vehicle.parkingPhotoPath?.takeIf { it.isNotBlank() }
+                )
+                repository.deleteVehicle(
+                    userId = currentUserId,
+                    vehicleId = vehicle.id,
+                    photoPaths = photoPaths
+                ).onSuccess {
+                    if (_activeVehicleIdForMaintenance.value == vehicle.id) {
+                        _activeVehicleIdForMaintenance.value = null
+                    }
+                    _events.tryEmit(FleetEvent.Toast("차량이 삭제되었습니다"))
                     onDeleted()
+                }.onFailure { error ->
+                    val msg = error.localizedMessage?.takeIf { it.isNotBlank() }
+                        ?: "차량 삭제에 실패했습니다"
+                    _events.tryEmit(FleetEvent.Toast(msg))
                 }
-                .onFailure { _events.tryEmit(FleetEvent.Toast("삭제 실패")) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to delete vehicle ${vehicle.id}", e)
+                val msg = e.localizedMessage?.takeIf { it.isNotBlank() }
+                    ?: "차량 삭제 중 오류가 발생했습니다"
+                _events.tryEmit(FleetEvent.Toast(msg))
+            } finally {
+                _isLoading.value = false
+            }
         }
     }
 
